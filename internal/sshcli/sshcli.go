@@ -23,6 +23,7 @@ import (
 	"github.com/scrapli/scrapligo/driver/generic"
 	"github.com/scrapli/scrapligo/driver/options"
 	"github.com/scrapli/scrapligo/platform"
+	"github.com/scrapli/scrapligo/transport"
 	"github.com/scrapli/scrapligo/util"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -78,6 +79,10 @@ const (
 type OpenError struct {
 	Stage Stage
 	Err   error
+	// Offered is the host key the device presented when known_hosts refused
+	// it (Stage host_key). It is trusted for nothing: it is shown for an
+	// operator to check on the device before pinning it.
+	Offered ssh.PublicKey
 }
 
 func (e *OpenError) Error() string { return string(e.Stage) + ": " + e.Err.Error() }
@@ -115,20 +120,24 @@ func Open(ctx context.Context, t Target) (*Session, error) {
 	drv := drivers[t.Driver]
 	d, err := newDriver(host, drv.platform, opts)
 	if err != nil {
-		return nil, &OpenError{StageConnect, err}
+		return nil, &OpenError{Stage: StageConnect, Err: err}
 	}
 	if err := d.Open(); err != nil {
+		var offered ssh.PublicKey
 		if ke := (*knownhosts.KeyError)(nil); errors.As(err, &ke) {
+			if he := (*transport.HostKeyError)(nil); errors.As(err, &he) {
+				offered = he.HostKey
+			}
 			err = hostKeyError{ke}
 		}
-		return nil, &OpenError{classify(err), err}
+		return nil, &OpenError{classify(err), err, offered}
 	}
 	ctx, cancel := context.WithTimeout(ctx, t.Timeout)
 	defer cancel()
 	b, err := d.Channel.ReadUntilPrompt(ctx)
 	if err != nil {
 		d.Close()
-		return nil, &OpenError{StagePrompt, fmt.Errorf("no prompt detected: %w", err)}
+		return nil, &OpenError{Stage: StagePrompt, Err: fmt.Errorf("no prompt detected: %w", err)}
 	}
 	m := d.Channel.PromptPattern.FindAll(b, -1)
 	return &Session{d: d, prompt: strings.TrimSpace(string(m[len(m)-1])), setup: drv.setup}, nil
@@ -166,9 +175,10 @@ func (e hostKeyError) Error() string {
 func (e hostKeyError) Unwrap() error { return e.ke }
 
 // Offered returns the host key addr:port presents, stopping the handshake
-// as soon as it arrives, so nothing is authenticated or sent. The key is
-// trusted for nothing: it is shown for an operator to check on the device.
-// The client defaults match Open's, so this is the key Open would check.
+// as soon as it arrives, so nothing is authenticated or sent, for the
+// hostkey subcommand. The key is trusted for nothing: it is shown for an
+// operator to check on the device. The client defaults match Open's, so
+// this is the key Open would check.
 func Offered(ctx context.Context, addr netip.Addr, port int) (ssh.PublicKey, error) {
 	ap := netip.AddrPortFrom(addr.Unmap(), uint16(port)).String()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", ap)

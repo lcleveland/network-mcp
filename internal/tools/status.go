@@ -137,11 +137,9 @@ func registerStatus(s *mcp.Server, d Deps) {
 				}
 				out.DeviceError = field(oe.Err.Error(), output.LongCap)
 				out.Untrusted = []string{"device_error"}
-				if oe.Stage == sshcli.StageHostKey {
-					if k, err := sshcli.Offered(ctx, g.addr, g.dev.Port); err == nil {
-						out.OfferedKey = &OfferedKey{Type: k.Type(), SHA256: ssh.FingerprintSHA256(k)}
-						out.Untrusted = append(out.Untrusted, "offered_host_key")
-					}
+				if k := oe.Offered; k != nil {
+					out.OfferedKey = &OfferedKey{Type: k.Type(), SHA256: ssh.FingerprintSHA256(k)}
+					out.Untrusted = append(out.Untrusted, "offered_host_key")
 				}
 				return
 			}

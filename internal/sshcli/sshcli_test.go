@@ -128,14 +128,15 @@ func TestOpenFailures(t *testing.T) {
 	s := sshfake.Start(t, &sshfake.Engine{Hostname: "dev1"}, sshfake.Options{FailUser: "nobody"})
 
 	_, err := Open(context.Background(), target(s, "nobody"))
-	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageAuth {
+	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageAuth || oe.Offered != nil {
 		t.Fatalf("auth: %v", err)
 	}
 
 	tg := target(s, "mcp")
 	tg.KnownHosts = sshfake.WrongKnownHosts(t, s.Addr)
 	_, err = Open(context.Background(), tg)
-	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageHostKey {
+	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageHostKey ||
+		oe.Offered == nil || ssh.FingerprintSHA256(oe.Offered) != ssh.FingerprintSHA256(s.HostKey) {
 		t.Fatalf("host key: %v", err)
 	}
 	if len(s.Received()) != 0 {
@@ -158,7 +159,7 @@ func TestOffered(t *testing.T) {
 	tg.KnownHosts = filepath.Join(t.TempDir(), "empty")
 	os.WriteFile(tg.KnownHosts, nil, 0o600)
 	_, err = Open(context.Background(), tg)
-	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageHostKey || redacted(err.Error()) {
+	if oe := (*OpenError)(nil); !errors.As(err, &oe) || oe.Stage != StageHostKey || redacted(err.Error()) || oe.Offered == nil {
 		t.Fatalf("unpinned: %v", err)
 	}
 }
