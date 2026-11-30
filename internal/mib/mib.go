@@ -3,7 +3,11 @@
 //
 // mibs/ holds net-snmp's IETF and IANA MIB modules (nixpkgs net-snmp
 // 5.9.5.2, share/snmp/mibs, without the NET-SNMP-* and UCD-* modules), each
-// with its own copyright notice, and net-snmp's COPYING.
+// with its own copyright notice, and net-snmp's COPYING. ENTITY-MIB,
+// IANA-ENTITY-MIB, UUID-TC-MIB, P-BRIDGE-MIB, Q-BRIDGE-MIB and their import
+// chain (RMON2-MIB, TOKEN-RING-RMON-MIB, RFC1271-MIB) come from the RFCs and
+// the IANA registry; see NOTICE. RFC1271-MIB's import RFC1158-MIB is left out
+// (it would redefine MIB-II), so its DisplayString stays unresolved.
 package mib
 
 import (

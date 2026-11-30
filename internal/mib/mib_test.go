@@ -16,17 +16,30 @@ func TestResolve(t *testing.T) {
 		"SNMPv2-MIB::sysUpTime.0": "1.3.6.1.2.1.1.3.0",
 		".1.3.6.1.2.1.1.5.0":      "1.3.6.1.2.1.1.5.0",
 		"1.3.6.1.4.1.9.9.9":       "1.3.6.1.4.1.9.9.9", // numeric always works
+		// added from RFC 6933, RFC 4363 and RFC 4502
+		"ENTITY-MIB::entPhysicalDescr.1001":   "1.3.6.1.2.1.47.1.1.1.1.2.1001",
+		"entPhysicalSerialNum":                "1.3.6.1.2.1.47.1.1.1.1.11",
+		"Q-BRIDGE-MIB::dot1qVlanStaticName":   "1.3.6.1.2.1.17.7.1.4.3.1.1",
+		"dot1qTpFdbPort":                      "1.3.6.1.2.1.17.7.1.2.2.1.2",
+		"dot1qPvid":                           "1.3.6.1.2.1.17.7.1.4.5.1.1",
+		"P-BRIDGE-MIB::dot1dTpHCPortInFrames": "1.3.6.1.2.1.17.4.5.1.1",
+		"dot1dTrafficClassesEnabled":          "1.3.6.1.2.1.17.6.1.1.2",
+		"RMON2-MIB::protocolDirTable":         "1.3.6.1.2.1.16.11.2",
 	} {
 		if got, err := OID(in); err != nil || got != want {
 			t.Errorf("OID(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
 	for in, want := range map[string]string{
-		"1.3.6.1.2.1.2.2.1.2":    "IF-MIB::ifDescr",
-		".1.3.6.1.2.1.2.2.1.2.5": "IF-MIB::ifDescr.5",
-		"1.3.6.1.2.1.1.3":        "SNMPv2-MIB::sysUpTime",
-		"1.3.6.1.2.1.1.5.0":      "SNMPv2-MIB::sysName.0",
-		"1.3.6.1.2.1.6.5":        "TCP-MIB::tcpActiveOpens", // the SMIv2 module, not RFC1213-MIB
+		"1.3.6.1.2.1.2.2.1.2":                        "IF-MIB::ifDescr",
+		".1.3.6.1.2.1.2.2.1.2.5":                     "IF-MIB::ifDescr.5",
+		"1.3.6.1.2.1.1.3":                            "SNMPv2-MIB::sysUpTime",
+		"1.3.6.1.2.1.1.5.0":                          "SNMPv2-MIB::sysName.0",
+		"1.3.6.1.2.1.6.5":                            "TCP-MIB::tcpActiveOpens", // the SMIv2 module, not RFC1213-MIB
+		"1.3.6.1.2.1.47.1.1.1.1.7.1":                 "ENTITY-MIB::entPhysicalName.1",
+		"1.3.6.1.2.1.17.7.1.2.2.1.2.1.0.0.94.0.83.1": "Q-BRIDGE-MIB::dot1qTpFdbPort.1.0.0.94.0.83.1",
+		"1.3.6.1.2.1.17.4.5.1.1.3":                   "P-BRIDGE-MIB::dot1dTpHCPortInFrames.3",
+		"1.3.6.1.2.1.16.1.1":                         "RMON-MIB::etherStatsTable", // not the obsolete RFC1271-MIB
 	} {
 		if got := Name(in); got != want {
 			t.Errorf("Name(%q) = %q, want %q", in, got, want)

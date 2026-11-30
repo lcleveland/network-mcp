@@ -17,3 +17,19 @@ The MIB modules in internal/mib/mibs are copied unchanged from net-snmp
 share/snmp/mibs), leaving out its NET-SNMP-* and UCD-* modules. They are the
 IETF and IANA MIB modules from the RFCs and IANA registries and keep their own
 copyright notices. net-snmp's COPYING is at internal/mib/mibs/COPYING.
+
+These MIB modules in internal/mib/mibs come from the RFCs and the IANA
+registry instead, extracted unchanged with libsmi's smistrip (the IANA module
+is the registry file as published):
+
+- ENTITY-MIB and UUID-TC-MIB: RFC 6933
+- IANA-ENTITY-MIB: https://www.iana.org/assignments/ianaentity-mib
+  (LAST-UPDATED 201507160000Z)
+- P-BRIDGE-MIB and Q-BRIDGE-MIB: RFC 4363
+- RMON2-MIB: RFC 4502 (imported by Q-BRIDGE-MIB)
+- TOKEN-RING-RMON-MIB: RFC 1513 (imported by RMON2-MIB)
+- RFC1271-MIB: RFC 1271 (imported by TOKEN-RING-RMON-MIB)
+
+Each keeps its own copyright notice. MIB modules are code components of IETF
+documents; see the IETF Trust Legal Provisions at
+https://trustee.ietf.org/license-info for their licence terms.
