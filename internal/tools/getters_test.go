@@ -14,9 +14,23 @@ import (
 	"github.com/lcleveland/network-mcp/internal/output"
 	"github.com/lcleveland/network-mcp/internal/platform"
 	"github.com/lcleveland/network-mcp/internal/sshfake"
+	"github.com/lcleveland/network-mcp/internal/textfsm"
 )
 
 const ntc, napalm = "../../testdata/third_party/ntc-templates/", "../../testdata/third_party/napalm/"
+
+// iosOK reports whether network_show returned what an IOS-XE or IOS getter
+// should: the TextFSM records when its template matches, the raw text otherwise.
+func iosOK(out map[string]any, cmd, raw string) bool {
+	recs, ok := textfsm.Parse(cmd, strings.TrimRight(raw, "\n "))
+	if !ok {
+		return out["parsed"] == false && out["output"] == text(raw)
+	}
+	v, _ := output.RedactJSON(recs)
+	var want any
+	json.Unmarshal(must(json.Marshal(v)), &want)
+	return out["parsed"] == true && fmt.Sprint(out["_untrusted"]) == "[data]" && reflect.DeepEqual(out["data"], want)
+}
 
 // text is what the output pipeline makes of a raw fixture.
 func text(raw string) string {
@@ -44,7 +58,7 @@ func TestGettersIOSXE(t *testing.T) {
 	for g := range files {
 		cmd := platform.Profiles["iosxe"][g]
 		out, errText := e.call(t, "network_show", map[string]any{"device": "dev1", "getter": g})
-		if errText != "" || out["output"] != text(cmds[cmd]) || out["command"] != cmd || out["parsed"] != false {
+		if errText != "" || !iosOK(out, cmd, cmds[cmd]) || out["command"] != cmd || (g == "environment") != (out["parsed"] == false) {
 			t.Errorf("%s: %.300v %s", g, out, errText)
 		}
 		sent = append(sent, cmd)
@@ -205,7 +219,7 @@ func TestOwnCaptures(t *testing.T) {
 			raw := cmds[platform.Profiles[fam.profile][g]+fam.suffix]
 			out, errText := e.call(t, "network_show", map[string]any{"device": "dev1", "getter": g})
 			if fam.suffix == "" {
-				if errText != "" || out["parsed"] != false || out["output"] != text(raw) {
+				if errText != "" || !iosOK(out, platform.Profiles[fam.profile][g], raw) {
 					t.Errorf("%s/%s: %.300v %s", fam.profile, g, out, errText)
 				}
 				continue
@@ -219,5 +233,27 @@ func TestOwnCaptures(t *testing.T) {
 				t.Errorf("%s/%s: %.300v %s", fam.profile, g, out, errText)
 			}
 		}
+	}
+}
+
+// TestShowTextFSM: classic IOS parses too; a filter, an oversized result or
+// a command without a template keeps the raw text.
+func TestShowTextFSM(t *testing.T) {
+	ver := string(must(os.ReadFile(ntc + "cisco_ios_show_version.raw")))
+	ifs := string(must(os.ReadFile(ntc + "cisco_ios_show_interfaces2.raw")))
+	cmds := map[string]string{"show version": ver, "show interfaces": strings.Repeat(ifs+"\n", 3), "show clock": "12:00:00 UTC"}
+	e := startWith(t, setup{eng: &sshfake.Engine{Hostname: "dev1", Commands: cmds}, platform: "cisco_ios"})
+	if out, _ := e.call(t, "network_show", map[string]any{"device": "dev1", "getter": "facts"}); !iosOK(out, "show version", ver) || out["parsed"] != true {
+		t.Errorf("ios facts: %.300v", out)
+	}
+	out, _ := e.call(t, "network_show", map[string]any{"device": "dev1", "command": "show version", "include": []string{"uptime"}})
+	if out["parsed"] != false || !strings.Contains(fmt.Sprint(out["output"]), "uptime") {
+		t.Errorf("filtered: %.300v", out)
+	}
+	if out, _ := e.call(t, "network_show", map[string]any{"device": "dev1", "command": "show interfaces"}); out["parsed"] != false || out["_truncation"] == nil {
+		t.Errorf("oversized: %.300v", out)
+	}
+	if out, _ := e.call(t, "network_show", map[string]any{"device": "dev1", "command": "show clock"}); out["parsed"] != false || out["output"] != "12:00:00 UTC" {
+		t.Errorf("no template: %.300v", out)
 	}
 }

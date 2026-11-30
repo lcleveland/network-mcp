@@ -305,7 +305,10 @@ pkgs.testers.runNixOSTest {
 
     with subtest("network_show returns the fixture"):
         out = tool("network_show", {"device": "dev1", "command": "show version"})
-        assert "Cisco IOS Software, Catalyst" in out["output"], out
+        assert out["parsed"] and out["data"][0]["hostname"] == "dev1", out
+        assert out["_untrusted"] == ["data"], out
+        out = tool("network_show", {"device": "dev1", "command": "show version", "include": ["Software"]})
+        assert "Cisco IOS Software, Catalyst" in out["output"] and not out["parsed"], out
         assert out["_untrusted"] == ["output"], out
 
     with subtest("network_config returns the redacted fixture"):

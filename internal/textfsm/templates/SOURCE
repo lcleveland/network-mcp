@@ -1,0 +1,6 @@
+https://github.com/networktocode/ntc-templates
+commit d4f30da6077dfb3e41cb6ff7ece5f5b768f59457
+
+Every *.textfsm file    ntc_templates/templates/<same name> (verbatim)
+LICENSE                 LICENSE (verbatim)
+LICENSE.Apache-2.0      https://www.apache.org/licenses/LICENSE-2.0.txt (verbatim)

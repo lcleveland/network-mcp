@@ -1,5 +1,7 @@
 // Package platform maps a device's platform value to a driver and a getter
-// profile, and holds the NAPALM-named getters (#9 §2): raw output, no parsers.
+// profile, and holds the NAPALM-named getters (#9 §2). It runs no parser:
+// network_show parses NX-OS JSON and, through internal/textfsm, IOS-XE and
+// IOS text.
 package platform
 
 import (

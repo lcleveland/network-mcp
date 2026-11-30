@@ -9,6 +9,13 @@ The secret-redaction patterns in internal/output are adapted from:
   napalm/base/constants.py, CISCO_SANITIZE_FILTERS. Licensed under the
   Apache License, Version 2.0.
 
+The TextFSM templates in internal/textfsm/templates, embedded unchanged in
+the binary, are from ntc-templates
+(https://github.com/networktocode/ntc-templates). Copyright 2015 Jason
+Edelman, Network to Code, LLC. Licensed under the Apache License, Version
+2.0; the source commit and licence copies are in that directory (SOURCE,
+NOTICE, LICENSE, LICENSE.Apache-2.0).
+
 A copy of the Apache License, Version 2.0, is at
 https://www.apache.org/licenses/LICENSE-2.0
 

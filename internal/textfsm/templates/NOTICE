@@ -1,0 +1,7 @@
+ntc-templates
+Copyright 2015 Jason Edelman, Network to Code, LLC
+Licensed under the Apache License, Version 2.0 (see LICENSE and LICENSE.Apache-2.0).
+Upstream URL and commit: see SOURCE.
+
+The templates are copied unchanged. network-mcp embeds them in its binary
+and runs them with gotextfsm to parse IOS-XE and classic IOS show output.

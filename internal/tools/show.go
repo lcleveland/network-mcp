@@ -16,6 +16,7 @@ import (
 	"github.com/lcleveland/network-mcp/internal/output"
 	"github.com/lcleveland/network-mcp/internal/platform"
 	"github.com/lcleveland/network-mcp/internal/sshcli"
+	"github.com/lcleveland/network-mcp/internal/textfsm"
 )
 
 type ShowInput struct {
@@ -55,7 +56,10 @@ func registerShow(s *mcp.Server, d Deps) {
 			"The first keyword must be written in full (show, display, dir, ping, traceroute); abbreviations, " +
 			"pipes and config-dumping commands are refused before anything reaches the device. " +
 			"Use section, include and exclude instead of pipes. NX-OS output comes back as JSON in data " +
-			"(parsed: true) when it fits and no filter is given; everything else is raw text in output. " +
+			"(parsed: true) when it fits and no filter is given. On IOS-XE and classic IOS, the getters' commands " +
+			"(show version, show interfaces, show ip route, ...) come back as a list of records in data, parsed with " +
+			"ntc-templates TextFSM, when the template matches, the result fits and no filter is given. " +
+			"Everything else is raw text in output (parsed: false). " +
 			"Secrets are always replaced with <redacted>; output over 60 KiB is cut and _truncation says how to narrow it. " +
 			"Use network_status first if the device cannot be reached.\n\n" + UntrustedNote,
 		InputSchema: in,
@@ -110,6 +114,14 @@ func registerShow(s *mcp.Server, d Deps) {
 		if err != nil && !limited {
 			return showFailed(out, err)
 		}
+		if recs, ok := parseText(g.plat.Profile, cmd, raw, !f.Active() && !limited); ok {
+			v, n := output.RedactJSON(recs)
+			if b, _ := json.Marshal(v); len(b) <= output.MaxResult-output.Envelope {
+				out.Data, out.Parsed, out.Redactions, out.Untrusted = v, true, n, []string{"data"}
+				return nil, out, nil
+			}
+			// too big: the raw text goes through the text pipeline
+		}
 		if v, ok := decodeJSON(raw, nxos && !limited); ok {
 			v, n := output.RedactJSON(v)
 			if b, _ := json.Marshal(v); !f.Active() && len(b) <= output.MaxResult-output.Envelope {
@@ -124,6 +136,16 @@ func registerShow(s *mcp.Server, d Deps) {
 		out.Output, out.Redactions, out.Truncation = text, out.Redactions+n, tr
 		return nil, out, nil
 	})
+}
+
+// parseText runs the ntc-templates TextFSM template for cmd on IOS-XE and
+// classic IOS output; other profiles, other commands, a filter or a cut
+// output keep the raw text.
+func parseText(profile, cmd, raw string, try bool) ([]any, bool) {
+	if !try || profile != "iosxe" && profile != "ios" {
+		return nil, false
+	}
+	return textfsm.Parse(cmd, raw)
 }
 
 // decodeJSON keeps numbers exact; anything but one JSON object is not JSON.
