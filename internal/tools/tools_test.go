@@ -78,7 +78,7 @@ func startWith(t *testing.T, su setup) *env {
 `, fake.Host, fake.Port, su.platform), 0o600)
 
 	cfg := &config.Config{
-		CredentialsDir: dir, KnownHosts: fake.KnownHosts, Groups: su.groups, RequestTimeout: 5 * time.Second,
+		CredentialsDir: dir, KnownHosts: fake.KnownHosts, Groups: su.groups, RequestTimeout: time.Minute, // 16 MiB tests need headroom on a loaded nix builder
 		File: config.File{
 			ManagementPrefixes: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")},
 			Sources:            []config.Source{{Name: "file", Type: "file", Path: devs}},
