@@ -24,7 +24,7 @@ buildGoModule (finalAttrs: {
     ];
   };
 
-  vendorHash = "sha256-kMoXbGfb8xladR+88GNZ6JvZ1tIzHcxDye8A6qfNcsM=";
+  vendorHash = "sha256-7NwHIzkvEwQp9krRyN24kFR6a7DZeUnnRXMXvKhaw0Q=";
 
   subPackages = [ "cmd/network-mcp" ];
   env.CGO_ENABLED = 0;
