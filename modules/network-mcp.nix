@@ -32,6 +32,10 @@ let
   outsideState = lib.filter (p: !(lib.hasPrefix "${stateDir}/" p)) (
     lib.catAttrs "path" (lib.attrValues (cfg.settings.destinations or { })) # s3 has none
   );
+  # Hostnames of the NetBox sources; an IPv6 literal ([...]) doesn't match and needs no lookup.
+  netboxHosts = lib.concatMap (s: lib.toList (builtins.match "[a-z]+://([^]/:[]+).*" (s.url or ""))) (
+    builtins.filter (s: (s.type or "") == "netbox") (cfg.settings.sources or [ ])
+  );
   writeRefs = map (r: r.write_ref) (builtins.filter (r: r ? write_ref) (cfg.settings.rules or [ ]));
   configFile =
     if cfg.configFile != null then cfg.configFile else yaml.generate "network-mcp.yaml" cfg.settings;
@@ -346,6 +350,17 @@ in
         wantedBy = [ "multi-user.target" ];
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
+        # NetBox is read once, at start, and network-online.target doesn't mean DNS
+        # resolves yet: wait up to 60 s per NetBox host so the server doesn't start
+        # on the fallback list. Never fails the start.
+        preStart = lib.concatMapStrings (host: ''
+          resolved=
+          for _ in $(seq 60); do
+            if ${pkgs.getent}/bin/getent hosts ${lib.escapeShellArg host} >/dev/null; then resolved=1; break; fi
+            sleep 1
+          done
+          [ -n "$resolved" ] || echo "${host} did not resolve within 60s; starting with the fallback prefixes" >&2
+        '') netboxHosts;
         serviceConfig = {
           Type = "exec";
           ExecStart = "${lib.getExe cfg.package} ${lib.escapeShellArgs args}";

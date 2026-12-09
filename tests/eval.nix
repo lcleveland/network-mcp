@@ -53,6 +53,9 @@ let
       cat > creds <<'EOF'
       ${lib.concatStringsSep "\n" svc.serviceConfig.LoadCredential}
       EOF
+      cat > prestart <<'EOF'
+      ${svc.preStart}
+      EOF
       check() { grep -qF -- "$1" "$2" || { echo "missing from $2: $1"; cat "$2"; exit 1; }; }
       refute() { if grep -qF -- "$1" "$2"; then echo "unexpected in $2: $1"; cat "$2"; exit 1; fi; }
       ${checks}
@@ -228,6 +231,7 @@ in
         conf=$(grep -o -- '--config [^ ]*' cmd | cut -d' ' -f2)
         check "tag: mgmt" "$conf"
         refute "192.0.2" "$conf"
+        check "bin/getent hosts netbox.example.com" prestart
       '';
   module-prefixes-ref-missing = mustFail "prefixes-ref-missing" {
     settings.prefixes_ref = "net-prefixes";
