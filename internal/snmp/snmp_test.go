@@ -195,7 +195,7 @@ func TestRetryOnTimeoutOnly(t *testing.T) {
 		}
 		_, err = c.Get([]string{"1.3.6.1.2.1.1.5.0"})
 		c.Close()
-		if n := <-got; n != tc.sent || err == nil || (tc.answer != nil) != errors.Is(err, snmp.ErrRejected) {
+		if n := <-got; n != tc.sent || err == nil || (tc.answer != nil) != errors.Is(err, snmp.ErrRejected) || (tc.answer == nil) != errors.Is(err, snmp.ErrNoAnswer) {
 			t.Errorf("answer %q: %d requests, %v", tc.answer, n, err)
 		}
 		pc.Close()

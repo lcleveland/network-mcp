@@ -72,6 +72,10 @@ type Client struct {
 // a v3 wrong-digest report, which arrives unauthenticated.
 var ErrRejected = errors.New("the agent's answer failed authentication or decoding; not retried (check the SNMP credentials)")
 
+// ErrNoAnswer: every attempt timed out. The agent is down, filtered, or (v1/v2c)
+// silently dropped a request with the wrong credential; unlike ErrRejected, nothing answered.
+var ErrNoAnswer = errors.New("no answer from the agent after the retry (check reachability, ACLs on UDP 161 and the v2c credential)")
+
 // Dial opens a UDP session. A request is retried once on timeout only:
 // gosnmp would also retry an answer it rejects, such as a v3 auth failure,
 // so the retry is cancelled when the attempt got an answer.
@@ -109,10 +113,14 @@ func Dial(ctx context.Context, t Target) (*Client, error) {
 
 func (c *Client) Close() { c.g.Close(); c.cancel(nil) }
 
-// err names a cancelled retry instead of gosnmp's bare context error.
+// err names a cancelled retry instead of gosnmp's bare context error, and a
+// timeout as ErrNoAnswer.
 func (c *Client) err(err error) error {
-	if err != nil && errors.Is(context.Cause(c.ctx), ErrRejected) {
+	switch {
+	case err != nil && errors.Is(context.Cause(c.ctx), ErrRejected):
 		return ErrRejected
+	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded):
+		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
 	}
 	return err
 }
