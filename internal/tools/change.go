@@ -389,24 +389,34 @@ func (d Deps) plan(ctx context.Context, sid, client string, in ChangeInput) (Cha
 // approve asks the person to allow apply, save and archive before anything
 // reaches the device, as an MCP input request (elicitation): the SDK sends it
 // mid-call on older protocols, and a 2026-07-28 client answers and retries the
-// call. A client without elicitation keeps the old behaviour: the reason and
-// the audit log only. Any answer but accept refuses; the plan is not used up.
-// The client is trusted to have shown the question: this is a speed bump for
-// the person watching, not a trust boundary.
+// call. The answer is bound to the exact call by an HMAC request state (see
+// ask.go): changed arguments, a replay, an expired or missing state are
+// refused. A client without elicitation keeps the old behaviour: the reason
+// and the audit log only. Anything but accept refuses; the plan stays usable.
 func (d Deps) approve(req *mcp.CallToolRequest, sid, client string, in ChangeInput) (*mcp.CallToolResult, error) {
-	if req == nil || req.Session == nil || !slices.Contains([]string{"apply", "save", "archive"}, in.Action) {
+	if req == nil || req.Params == nil || !slices.Contains([]string{"apply", "save", "archive"}, in.Action) {
 		return nil, nil
 	}
-	if ip := req.Session.InitializeParams(); ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
-		return nil, nil
-	}
-	state := "approve:" + in.Action + ":" + in.PlanID + ":" + in.Device // an answer approves only this call
-	if r, ok := req.Params.InputResponses["approve"].(*mcp.ElicitResult); ok && req.Params.RequestState == state {
+	ev := audit.Event{Event: in.Action, MCPSession: sid, Client: client, Reason: cleanReason(in.Reason), PlanID: in.PlanID, Device: in.Device}
+	if r, ok := req.Params.InputResponses["approve"].(*mcp.ElicitResult); ok {
+		if err := verifyState(req, time.Now()); err != nil {
+			return nil, d.refuse(ev, "refused", err)
+		}
 		if r.Action == "accept" {
 			return nil, nil
 		}
-		ev := audit.Event{Event: in.Action, MCPSession: sid, Client: client, Reason: cleanReason(in.Reason), PlanID: in.PlanID, Device: in.Device}
 		return nil, d.refuse(ev, "declined", fmt.Errorf("the user did not approve %s (%s)", in.Action, r.Action))
+	}
+	if req.Session == nil {
+		return nil, nil
+	}
+	// no elicitation, or a call the action refuses anyway: nothing to ask
+	if caps := req.ClientCapabilities(); caps == nil || caps.Elicitation == nil || checkReason(in.Reason) != nil {
+		return nil, nil
+	}
+	state, err := newState(req, time.Now())
+	if err != nil {
+		return nil, err
 	}
 	msg := fmt.Sprintf("network-mcp wants to %s on %s.", in.Action, in.Device)
 	if in.Action == "apply" {
