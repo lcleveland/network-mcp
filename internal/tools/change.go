@@ -216,7 +216,9 @@ func registerChange(s *mcp.Server, d Deps) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:  "network_change",
 		Title: "Change the config of one device",
-		Description: "Change the configuration of one device in steps; every step but status needs a reason, which is audited.\n\n" +
+		Description: "Change the configuration of one device in steps; every step but status needs a reason, which is audited. " +
+			"When the client supports elicitation, apply, save and archive first ask the person to approve, showing the lines " +
+			"and the reason; anything but accept refuses and leaves the plan usable.\n\n" +
 			"plan: device, lines (at most 200, as typed after configure terminal). The server reads and hashes the running " +
 			"config with the device's write credential and refuses the whole plan if any line touches the management plane " +
 			"(AAA, users, lines, SSH, crypto, SNMP, logging, boot, the management VRF, interface and ACLs, and more; " +
@@ -263,6 +265,9 @@ func registerChange(s *mcp.Server, d Deps) {
 			return nil, d.changeStatus(sid), nil
 		case act == nil:
 			return nil, ChangeOutput{}, fmt.Errorf("unknown action %q", in.Action)
+		}
+		if ask, err := d.approve(req, sid, client, in); ask != nil || err != nil {
+			return ask, ChangeOutput{}, err
 		}
 		out, err := act(ctx, sid, client, in)
 		return nil, out, err
@@ -379,6 +384,43 @@ func (d Deps) plan(ctx context.Context, sid, client string, in ChangeInput) (Cha
 	out.PlanID, out.Device, out.Diff, out.PreHash = p.ID, p.Device, strings.Join(diff, "\n"), p.PreHash
 	out.Expires = p.Expires.UTC().Format(time.RFC3339)
 	return out, nil
+}
+
+// approve asks the person to allow apply, save and archive before anything
+// reaches the device, as an MCP input request (elicitation): the SDK sends it
+// mid-call on older protocols, and a 2026-07-28 client answers and retries the
+// call. A client without elicitation keeps the old behaviour: the reason and
+// the audit log only. Any answer but accept refuses; the plan is not used up.
+// The client is trusted to have shown the question: this is a speed bump for
+// the person watching, not a trust boundary.
+func (d Deps) approve(req *mcp.CallToolRequest, sid, client string, in ChangeInput) (*mcp.CallToolResult, error) {
+	if req == nil || req.Session == nil || !slices.Contains([]string{"apply", "save", "archive"}, in.Action) {
+		return nil, nil
+	}
+	if ip := req.Session.InitializeParams(); ip == nil || ip.Capabilities == nil || ip.Capabilities.Elicitation == nil {
+		return nil, nil
+	}
+	state := "approve:" + in.Action + ":" + in.PlanID + ":" + in.Device // an answer approves only this call
+	if r, ok := req.Params.InputResponses["approve"].(*mcp.ElicitResult); ok && req.Params.RequestState == state {
+		if r.Action == "accept" {
+			return nil, nil
+		}
+		ev := audit.Event{Event: in.Action, MCPSession: sid, Client: client, Reason: cleanReason(in.Reason), PlanID: in.PlanID, Device: in.Device}
+		return nil, d.refuse(ev, "declined", fmt.Errorf("the user did not approve %s (%s)", in.Action, r.Action))
+	}
+	msg := fmt.Sprintf("network-mcp wants to %s on %s.", in.Action, in.Device)
+	if in.Action == "apply" {
+		for _, p := range d.Changes.Plans() {
+			if p.ID == in.PlanID && p.Session == sid {
+				lines, _ := redactLines(p.Lines)
+				msg = fmt.Sprintf("network-mcp wants to apply these lines on %s (reverts unless confirmed):\n%s", p.Device, strings.Join(lines, "\n"))
+			}
+		}
+	}
+	msg += "\n\nReason: " + cleanReason(in.Reason)
+	return &mcp.CallToolResult{RequestState: state, InputRequests: mcp.InputRequestMap{"approve": &mcp.ElicitParams{
+		Message: msg, RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+	}}}, nil
 }
 
 func session(req *mcp.CallToolRequest) (id, client string) {

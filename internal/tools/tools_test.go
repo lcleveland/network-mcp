@@ -62,6 +62,8 @@ type setup struct {
 	allowConfig, allowSave bool
 	rules                  []config.Rule     // appended to the default and adhoc rules
 	snmp                   *snmpfake.Options // dev1 gets a v2c rule against this fake agent
+	elicit                 func(context.Context, *mcp.ElicitRequest) (*mcp.ElicitResult, error) // client answers elicitation
+	protocol               string                                                                // client's MCP version; "" is the latest
 }
 
 func startWith(t *testing.T, su setup) *env {
@@ -126,7 +128,7 @@ func startWith(t *testing.T, su setup) *env {
 	if _, err := s.Connect(context.Background(), st, nil); err != nil {
 		t.Fatal(err)
 	}
-	e.cs, err = mcp.NewClient(&mcp.Implementation{Name: "client"}, nil).Connect(context.Background(), ct, nil)
+	e.cs, err = mcp.NewClient(&mcp.Implementation{Name: "client"}, &mcp.ClientOptions{ElicitationHandler: su.elicit}).Connect(context.Background(), ct, &mcp.ClientSessionOptions{ProtocolVersion: su.protocol})
 	if err != nil {
 		t.Fatal(err)
 	}

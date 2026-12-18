@@ -398,3 +398,35 @@ func TestChangeApplySubmodePrompt(t *testing.T) {
 		t.Fatalf("apply in (dhcp-config)#: %v %s", out, errText)
 	}
 }
+
+// A client with elicitation is asked before apply, as a mid-call request on
+// 2025-11-25 and as an input-required result on 2026-07-28; a decline refuses
+// without touching the device or using up the plan, and accept then applies.
+func TestChangeApplyElicit(t *testing.T) {
+	for _, proto := range []string{"2025-11-25", ""} {
+		t.Run("protocol"+proto, func(t *testing.T) {
+			var answer, asked atomic.Value
+			answer.Store("decline")
+			e, dev := startChange(t, setup{allowConfig: true, rules: []config.Rule{writeRule}, protocol: proto,
+				elicit: func(_ context.Context, r *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+					asked.Store(r.Params.Message)
+					return &mcp.ElicitResult{Action: answer.Load().(string)}, nil
+				}})
+			id := planned(t, e)
+			in := map[string]any{"action": "apply", "plan_id": id, "reason": "add the users VLAN"}
+			if _, errText := e.call(t, "network_change", in); !strings.Contains(errText, "did not approve apply (decline)") || configMode(dev) {
+				t.Fatalf("declined apply: %s", errText)
+			}
+			if m, _ := asked.Load().(string); !strings.Contains(m, "vlan 10") || !strings.Contains(m, "add the users VLAN") {
+				t.Errorf("message: %q", m)
+			}
+			if !strings.Contains(e.audit.String(), `"outcome":"declined"`) {
+				t.Errorf("audit: %s", e.audit)
+			}
+			answer.Store("accept")
+			if out, errText := e.call(t, "network_change", in); errText != "" || out["outcome"] != "applied" {
+				t.Fatalf("accepted apply: %v %s", out, errText)
+			}
+		})
+	}
+}
