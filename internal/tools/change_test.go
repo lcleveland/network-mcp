@@ -103,7 +103,7 @@ func TestChangePlan(t *testing.T) {
 		t.Fatalf("status: %v", st)
 	}
 	if ns, _ := e.call(t, "network_status", nil); fmt.Sprint(ns["changes"]) != "map[max_pending_changes:1 pending_changes:0 pending_plans:1]" ||
-		fmt.Sprint(ns["groups"]) != "[core cli export change]" {
+		fmt.Sprint(ns["groups"]) != "[core cli netconf export change]" {
 		t.Fatalf("network_status: %v", ns)
 	}
 }

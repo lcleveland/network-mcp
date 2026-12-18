@@ -264,7 +264,7 @@ func TestAdhoc(t *testing.T) {
 func TestStatus(t *testing.T) {
 	e := start(t, nil, sshfake.Options{})
 	out, _ := e.call(t, "network_status", nil)
-	if out["version"] == nil || fmt.Sprint(out["groups"]) != "[core cli export]" || !strings.Contains(fmt.Sprint(out["sources"]), "devices:4") {
+	if out["version"] == nil || fmt.Sprint(out["groups"]) != "[core cli netconf export]" || !strings.Contains(fmt.Sprint(out["sources"]), "devices:4") {
 		t.Fatalf("server status: %v", out)
 	}
 

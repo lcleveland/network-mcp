@@ -99,38 +99,13 @@ type Session struct {
 // strings from the scrapligo platform, but never changes privilege: an
 // account landing at ">" reads at exec level.
 func Open(ctx context.Context, t Target) (*Session, error) {
-	host := t.Addr.String()
-	if t.Addr.Is6() {
-		host = "[" + host + "]" // scrapligo dials host:port
-	}
-	opts := []util.Option{
-		options.WithTransportType("standard"),
-		options.WithSSHKnownHostsFile(t.KnownHosts),
-		options.WithPort(t.Port),
-		options.WithAuthUsername(t.Cred.Username),
-		options.WithTimeoutSocket(t.Timeout),
-		options.WithTimeoutOps(t.Timeout),
-		options.WithPromptPattern(promptPattern),
-	}
-	if t.Cred.PrivateKey != "" {
-		opts = append(opts, options.WithStandardTransportPrivateKeyBytes([]byte(t.Cred.PrivateKey), ""))
-	} else {
-		opts = append(opts, options.WithAuthPassword(t.Cred.Password))
-	}
 	drv := drivers[t.Driver]
-	d, err := newDriver(host, drv.platform, opts)
+	d, err := newDriver(dialHost(t), drv.platform, append(transportOpts(t), options.WithPromptPattern(promptPattern)))
 	if err != nil {
 		return nil, &OpenError{Stage: StageConnect, Err: err}
 	}
 	if err := d.Open(); err != nil {
-		var offered ssh.PublicKey
-		if ke := (*knownhosts.KeyError)(nil); errors.As(err, &ke) {
-			if he := (*transport.HostKeyError)(nil); errors.As(err, &he) {
-				offered = he.HostKey
-			}
-			err = hostKeyError{ke}
-		}
-		return nil, &OpenError{classify(err), err, offered}
+		return nil, openError(err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, t.Timeout)
 	defer cancel()
@@ -141,6 +116,45 @@ func Open(ctx context.Context, t Target) (*Session, error) {
 	}
 	m := d.Channel.PromptPattern.FindAll(b, -1)
 	return &Session{d: d, prompt: strings.TrimSpace(string(m[len(m)-1])), setup: drv.setup}, nil
+}
+
+// dialHost is the address as scrapligo dials it (host:port).
+func dialHost(t Target) string {
+	if t.Addr.Is6() {
+		return "[" + t.Addr.String() + "]"
+	}
+	return t.Addr.String()
+}
+
+// transportOpts are the SSH settings Open and NetconfRead share: the pure-Go
+// transport, the pinned known_hosts file (strict: scrapligo's default) and
+// the credential.
+func transportOpts(t Target) []util.Option {
+	opts := []util.Option{
+		options.WithTransportType("standard"),
+		options.WithSSHKnownHostsFile(t.KnownHosts),
+		options.WithPort(t.Port),
+		options.WithAuthUsername(t.Cred.Username),
+		options.WithTimeoutSocket(t.Timeout),
+		options.WithTimeoutOps(t.Timeout),
+	}
+	if t.Cred.PrivateKey != "" {
+		return append(opts, options.WithStandardTransportPrivateKeyBytes([]byte(t.Cred.PrivateKey), ""))
+	}
+	return append(opts, options.WithAuthPassword(t.Cred.Password))
+}
+
+// openError stages a failed open, keeping the host key a device offered
+// when known_hosts refused it.
+func openError(err error) *OpenError {
+	var offered ssh.PublicKey
+	if ke := (*knownhosts.KeyError)(nil); errors.As(err, &ke) {
+		if he := (*transport.HostKeyError)(nil); errors.As(err, &he) {
+			offered = he.HostKey
+		}
+		err = hostKeyError{ke}
+	}
+	return &OpenError{classify(err), err, offered}
 }
 
 // newDriver builds the generic driver, or a platform's embedded one. The

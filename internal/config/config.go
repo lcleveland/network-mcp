@@ -32,7 +32,7 @@ import (
 )
 
 // Groups are the tool groups --tool-groups may name. core is always on.
-var Groups = []string{"core", "cli", "snmp", "export", "change"}
+var Groups = []string{"core", "cli", "netconf", "snmp", "export", "change"}
 
 type Config struct {
 	ConfigPath     string

@@ -38,6 +38,8 @@ type Config struct {
 	// ArchivePath lets network_change action=archive configure archive /
 	// path <value> (e.g. flash:archive) on an IOS-XE device that lacks it.
 	ArchivePath string `yaml:"archive_path"`
+	// NetconfPort is where network_netconf dials; 0 means 830.
+	NetconfPort int `yaml:"netconf_port"`
 }
 
 var archivePath = regexp.MustCompile(`^[A-Za-z0-9-]+:[A-Za-z0-9_./-]+$`)
@@ -106,6 +108,7 @@ type Device struct {
 	Driver, Profile string
 	Revert          string // "" means the driver's default
 	ArchivePath     string // "" means the server never configures archive
+	NetconfPort     int    // 0 means 830
 	Getters         map[string]string
 	Gate            gate.Ext
 	Config          ConfigCmds
@@ -125,6 +128,7 @@ func Resolve(value string, cfg map[string]Config) Device {
 		if strings.EqualFold(k, value) {
 			d.Driver, d.Profile, d.Revert, d.ArchivePath = cmp.Or(c.Driver, d.Driver), cmp.Or(c.Profile, d.Profile), c.Revert, c.ArchivePath
 			d.Gate, extra, cc = gate.Ext{Allow: c.ReadAllow, Deny: c.ReadDeny}, c.Getters, c.Config
+			d.NetconfPort = c.NetconfPort
 		}
 	}
 	if d.Profile != "" {
@@ -159,6 +163,8 @@ func Validate(cfg map[string]Config) error {
 			return fmt.Errorf("platforms.%s.archive_path: is for IOS-XE only", k)
 		case c.ArchivePath != "" && !archivePath.MatchString(c.ArchivePath):
 			return fmt.Errorf("platforms.%s.archive_path: %q must be filesystem:path, e.g. flash:archive", k, c.ArchivePath)
+		case c.NetconfPort < 0 || c.NetconfPort > 65535:
+			return fmt.Errorf("platforms.%s.netconf_port: %d is not a port", k, c.NetconfPort)
 		}
 		seen[l] = true
 		x := gate.Ext{Allow: c.ReadAllow, Deny: c.ReadDeny}

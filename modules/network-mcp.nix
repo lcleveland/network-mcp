@@ -19,6 +19,7 @@ let
   groups = [
     "core"
     "cli"
+    "netconf"
     "export"
     "change"
     "snmp"

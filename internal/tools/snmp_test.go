@@ -126,7 +126,7 @@ func TestSNMPOnly(t *testing.T) {
 func TestSNMPStatus(t *testing.T) {
 	e := startSNMP(t)
 	out, _ := e.call(t, "network_status", nil)
-	if fmt.Sprint(out["groups"]) != "[core cli snmp export]" {
+	if fmt.Sprint(out["groups"]) != "[core cli netconf snmp export]" {
 		t.Errorf("groups: %v", out["groups"])
 	}
 	out, _ = e.call(t, "network_status", map[string]any{"device": "dev1"})

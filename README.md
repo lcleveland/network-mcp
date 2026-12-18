@@ -16,6 +16,7 @@ The server is read-only unless `--allow-config` enables config changes (below). 
 | core (always on) | `network_inventory` | `list` (filters `name` glob, `platform`, `driver`, `tag`; `fields`; `limit` 50, max 200) or `get` (`name`: merged record, provenance, credential ref names, and gate verdicts `opt_in`, `in_prefix`, `host_key_pinned`, `reachable_reason`). Contacts no device. |
 | cli | `network_show` | `device` and exactly one of `getter` or `command`; filters `include`, `exclude`, `section`. Raw text, or JSON in `data` on NX-OS. |
 | cli | `network_config` | `action: get`, `device`, `source: running\|startup`; the same filters. Always redacted. |
+| netconf | `network_netconf` | `get_config` (`device`, `source` running/startup/candidate, default running) or `get` (config and state), optional subtree `filter` (well-formed elements only, ≤8 KiB). Returns the `<rpc-reply>` XML. Needs NETCONF on the device (port 830 or the platform's `netconf_port`) and that port's host key pinned as `[address]:port`. Text under elements named like password/secret/key/community/psk/hash/token/credential/cipher/auth is `<redacted>`; a malformed reply is refused. |
 | snmp | `network_snmp` | `get` (`device`, up to 16 `oids`), `walk` / `bulkwalk` (`device`, root `oid`, `after`, `max_rows` 500/max 5000), `resolve` (`oids`, name ↔ OID offline). Rows `{oid, name, type, value}`. |
 | export | `network_export` | `devices` (at most 50), `kinds: [running, startup]`, `destination`, `reason`. Writes `<device>/<kind>.txt` to a configured destination; returns per device and kind `ref`, `changed`, `sha256` or an error, never config text. Absent without `destinations`. |
 | change | `network_change` | Only with `--allow-config`. `plan`: `device`, `lines` (≤200), `reason`; returns `plan_id`, the lines as a `+` diff, `pre_hash`, `expires`. `apply`: `plan_id`, `revert_minutes` (2–15, default 5), `reason`; returns `change_id`, `deadline`, `post_hash`, the device diff and, on NX-OS, `warning`. `confirm` / `rollback`: `change_id`, `reason`. `save`: `device`, `reason`, only with `--allow-save`. `status`: this session's plans and pending changes, and the counts; with an NX-OS `change_id`, the other `network-mcp-*` checkpoints on its device (`stale_checkpoints`). After a restart there are no change records: list leftover checkpoints with `network_status` and `device`. |
@@ -81,7 +82,7 @@ Results are JSON built by the server. Device text appears only in the fields lis
 | `--config` | `NETWORK_MCP_CONFIG` | required |
 | `--credentials-dir` | `CREDENTIALS_DIRECTORY` | required |
 | `--known-hosts` | `NETWORK_MCP_KNOWN_HOSTS` | required if any device uses SSH |
-| `--tool-groups` | | all (`cli`, `snmp`, `export`, `change`; `core` is always on; `snmp` is dropped when no rule sets `snmp`) |
+| `--tool-groups` | | all (`cli`, `netconf`, `snmp`, `export`, `change`; `core` is always on; `snmp` is dropped when no rule sets `snmp`) |
 | `--mib-dir` (repeatable) | | none; extra MIB modules, a parse error refuses startup |
 | `--allow-adhoc` | | off; needs `adhoc_prefixes` |
 | `--allow-config` | | off; registers `network_change` and refuses startup unless every rule's `write_ref` file exists with no group or world access (group read is allowed in `$CREDENTIALS_DIRECTORY`, where systemd makes every file 0440) |
@@ -121,6 +122,7 @@ platforms:                             # optional; keys match the platform value
   c9k: {driver: iosxe, profile: iosxe} # nothing is inferred: set both
   cisco-ios-xe: {revert: server}       # IOS-XE without archive path: server-driven revert (see Writes)
   # cisco-ios-xe: {archive_path: flash:archive}  # or: let network_change action=archive configure it (see Writes)
+  # cisco-nxos: {netconf_port: 830}  # network_netconf port (default 830); pin [address]:port in known_hosts
   aos:
     getters: {clients: show clients}   # name -> command; overrides a profile getter of the same name
     read_allow: [who]                  # extra first keywords

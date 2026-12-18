@@ -79,7 +79,7 @@ in
     check "--addr 127.0.0.1:8232" cmd
     check "--path /mcp" cmd
     check "--config /nix/store/" cmd
-    check "--tool-groups core,cli,export" cmd
+    check "--tool-groups core,cli,netconf,export" cmd
     refute "--known-hosts" cmd
     refute "--allow-adhoc" cmd
     refute "--allow-config" cmd
