@@ -102,3 +102,22 @@ func verifyState(req *mcp.CallToolRequest, now time.Time) error {
 	spent.m[parts[0]] = time.Unix(at, 0).Add(askTTL)
 	return nil
 }
+
+// batches holds batch approvals (key -> expiry): when the person ticks
+// "batch", the same call on other devices goes ahead without asking.
+var batches = struct {
+	sync.Mutex
+	m map[string]time.Time
+}{m: map[string]time.Time{}}
+
+func grantBatch(key string, now time.Time) {
+	batches.Lock()
+	batches.m[key] = now.Add(askTTL)
+	batches.Unlock()
+}
+
+func batched(key string, now time.Time) bool {
+	batches.Lock()
+	defer batches.Unlock()
+	return now.Before(batches.m[key])
+}

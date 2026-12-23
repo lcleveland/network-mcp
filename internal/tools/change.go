@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -403,6 +404,9 @@ func (d Deps) approve(req *mcp.CallToolRequest, sid, client string, in ChangeInp
 			return nil, d.refuse(ev, "refused", err)
 		}
 		if r.Action == "accept" {
+			if key, ok := d.batchKey(req, sid, in); ok && r.Content["batch"] == true {
+				grantBatch(key, time.Now())
+			}
 			return nil, nil
 		}
 		return nil, d.refuse(ev, "declined", fmt.Errorf("the user did not approve %s (%s)", in.Action, r.Action))
@@ -412,6 +416,9 @@ func (d Deps) approve(req *mcp.CallToolRequest, sid, client string, in ChangeInp
 	}
 	// no elicitation, or a call the action refuses anyway: nothing to ask
 	if caps := req.ClientCapabilities(); caps == nil || caps.Elicitation == nil || checkReason(in.Reason) != nil {
+		return nil, nil
+	}
+	if key, ok := d.batchKey(req, sid, in); ok && batched(key, time.Now()) {
 		return nil, nil
 	}
 	state, err := newState(req, time.Now())
@@ -429,8 +436,33 @@ func (d Deps) approve(req *mcp.CallToolRequest, sid, client string, in ChangeInp
 	}
 	msg += "\n\nReason: " + cleanReason(in.Reason)
 	return &mcp.CallToolResult{RequestState: state, InputRequests: mcp.InputRequestMap{"approve": &mcp.ElicitParams{
-		Message: msg, RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		Message: msg, RequestedSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"batch": map[string]any{"type": "boolean", "default": false, "title": "Apply to the rest of this batch",
+				"description": "For 10 minutes, the same action, reason and settings on other devices run without asking"},
+		}},
 	}}}, nil
+}
+
+// batchKey is the call without its target (device, plan_id), scoped to the
+// MCP session; for apply it carries the plan's lines, so a batch covers only
+// the identical change on other devices. ok is false when there is no plan.
+func (d Deps) batchKey(req *mcp.CallToolRequest, sid string, in ChangeInput) (string, bool) {
+	var args map[string]any
+	if json.Unmarshal(req.Params.Arguments, &args) != nil {
+		return "", false
+	}
+	delete(args, "device")
+	delete(args, "plan_id")
+	if in.Action == "apply" {
+		plans := d.Changes.Plans()
+		i := slices.IndexFunc(plans, func(p change.Plan) bool { return p.ID == in.PlanID && p.Session == sid })
+		if i < 0 {
+			return "", false
+		}
+		args["plan_lines"] = plans[i].Lines
+	}
+	b, err := json.Marshal(args)
+	return sid + "\x00" + req.Params.Name + "\x00" + string(b), err == nil
 }
 
 func session(req *mcp.CallToolRequest) (id, client string) {
