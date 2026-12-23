@@ -106,7 +106,7 @@ func Dial(ctx context.Context, t Target) (*Client, error) {
 	}
 	if err := g.Connect(); err != nil {
 		cancel(nil)
-		return nil, err
+		return nil, engineID(err)
 	}
 	return &Client{g, ctx, cancel}, nil
 }
@@ -121,6 +121,15 @@ func (c *Client) err(err error) error {
 		return ErrRejected
 	case errors.Is(err, gosnmp.ErrMaxRetriesExceeded):
 		return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+	}
+	return engineID(err)
+}
+
+// engineID explains gosnmp's (>= 1.47) rejection of an agent whose v3 engine ID
+// is not 5-32 bytes; gosnmp has no sentinel for it, so match its text.
+func engineID(err error) error {
+	if err != nil && strings.Contains(err.Error(), "invalid authoritative engine ID") {
+		return fmt.Errorf("the agent's SNMPv3 engine ID is not RFC 3411 (5-32 bytes): fix snmpEngineID on the device, or use v2c for it: %w", err)
 	}
 	return err
 }

@@ -209,3 +209,13 @@ func TestWrongCommunity(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestEngineIDError(t *testing.T) {
+	raw := errors.New("engine discovery response has an invalid authoritative engine ID")
+	if err := snmp.EngineID(raw); !errors.Is(err, raw) || !strings.Contains(err.Error(), "v2c") {
+		t.Errorf("snmp.EngineID(raw) = %v", err)
+	}
+	if other := errors.New("x"); snmp.EngineID(other) != other || snmp.EngineID(nil) != nil {
+		t.Error("engineID changed an unrelated error")
+	}
+}
