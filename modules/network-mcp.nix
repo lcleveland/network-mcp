@@ -296,7 +296,7 @@ in
   config = lib.mkMerge [
     (mkIf cfg.installCli { environment.systemPackages = [ cfg.package ]; })
 
-    (mkIf (cfg.enable && cfg.claudeCode.permissions) {
+    (mkIf ((cfg.enable || cfg.installCli) && cfg.claudeCode.permissions) {
       environment.etc."claude-code/managed-settings.d/network-mcp.json".text =
         let
           t = "mcp__${cfg.claudeCode.serverName}__";
