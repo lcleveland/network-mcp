@@ -275,10 +275,44 @@ in
       default = [ ];
       description = "Extra command-line arguments. Never put a secret here.";
     };
+    claudeCode = {
+      permissions = mkOption {
+        type = types.bool;
+        default = true;
+        description = ''
+          Install a Claude Code managed-settings drop-in that allows this server's
+          read tools without a prompt and asks before network_change,
+          network_export and any *_write tool. Rules use claudeCode.serverName.
+        '';
+      };
+      serverName = mkOption {
+        type = types.str;
+        default = "network";
+        description = "The name the server was added to Claude Code under (`claude mcp add ... <name> ...`).";
+      };
+    };
   };
 
   config = lib.mkMerge [
     (mkIf cfg.installCli { environment.systemPackages = [ cfg.package ]; })
+
+    (mkIf (cfg.enable && cfg.claudeCode.permissions) {
+      environment.etc."claude-code/managed-settings.d/network-mcp.json".text =
+        let
+          t = "mcp__${cfg.claudeCode.serverName}__";
+        in
+        builtins.toJSON {
+          permissions = {
+            allow = [ "${t}*" ];
+            # network_change and network_export predate the *_write naming.
+            ask = [
+              "${t}network_change"
+              "${t}network_export"
+              "${t}*_write"
+            ];
+          };
+        };
+    })
 
     (mkIf cfg.enable {
       assertions = [

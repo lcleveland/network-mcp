@@ -159,6 +159,19 @@ in
       || throw "no openFirewall warning";
     pkgs.runCommand "network-mcp-firewall-warns" { } "touch $out";
 
+  module-claude-permissions =
+    let
+      c = evalModule (base { });
+      p = (builtins.fromJSON c.environment.etc."claude-code/managed-settings.d/network-mcp.json".text).permissions;
+    in
+    assert
+      p.allow == [ "mcp__network__*" ] && builtins.elem "mcp__network__network_change" p.ask
+      || throw "claude permissions: ${builtins.toJSON p}";
+    assert
+      !(evalModule (base { claudeCode.permissions = false; })).environment.etc ? "claude-code/managed-settings.d/network-mcp.json"
+      || throw "claudeCode.permissions = false still installs the drop-in";
+    pkgs.runCommand "network-mcp-claude-permissions" { } "touch $out";
+
   module-allow-config-warns =
     let
       config = evalModule (base {

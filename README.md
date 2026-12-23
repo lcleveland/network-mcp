@@ -225,6 +225,8 @@ claude mcp add --transport http network http://127.0.0.1:8232/mcp \
   --header "Authorization: Bearer $(cat ~/.config/network-mcp/bearer)"
 ```
 
+By default the module also installs `/etc/claude-code/managed-settings.d/network-mcp.json`, so Claude Code runs the read tools without a prompt and asks before `network_change`, `network_export` and any `*_write` tool. Set `claudeCode.serverName` if you added the server under another name, or `claudeCode.permissions = false` to skip it.
+
 ## Development
 
 `nix develop` gives you Go, gopls, govulncheck and nixfmt. `nix flake check` builds the package and runs every test (the fixture guard included), the module evaluation checks and the VM test. `nix fmt` formats the Nix files.
