@@ -1,0 +1,8 @@
+[
+  "network_config",
+  "network_inventory",
+  "network_netconf",
+  "network_show",
+  "network_snmp",
+  "network_status"
+]

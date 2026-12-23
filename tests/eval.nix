@@ -167,7 +167,9 @@ in
         .permissions;
     in
     assert
-      p.allow == [ "mcp__network__*" ] && builtins.elem "mcp__network__network_change" p.ask
+      builtins.attrNames p == [ "allow" ]
+      && builtins.elem "mcp__network__network_status" p.allow
+      && !builtins.elem "mcp__network__network_change" p.allow
       || throw "claude permissions: ${builtins.toJSON p}";
     assert
       !(evalModule (base {

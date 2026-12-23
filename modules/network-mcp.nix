@@ -281,8 +281,9 @@ in
         default = true;
         description = ''
           Install a Claude Code managed-settings drop-in that allows this server's
-          read tools without a prompt and asks before network_change,
-          network_export and any *_write tool. Rules use claudeCode.serverName.
+          read tools without a prompt. network_change, network_export and any
+          *_write tool get Claude Code's normal prompt, where "don't ask again"
+          can allow one for good. Rules use claudeCode.serverName.
         '';
       };
       serverName = mkOption {
@@ -303,13 +304,8 @@ in
         in
         builtins.toJSON {
           permissions = {
-            allow = [ "${t}*" ];
-            # network_change and network_export predate the *_write naming.
-            ask = [
-              "${t}network_change"
-              "${t}network_export"
-              "${t}*_write"
-            ];
+            # Reads only, by name: an ask rule would beat any later "don't ask again".
+            allow = map (n: "${t}${n}") (lib.importJSON ../internal/tools/claude_read_tools.json);
           };
         };
     })

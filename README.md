@@ -225,7 +225,7 @@ claude mcp add --transport http network http://127.0.0.1:8232/mcp \
   --header "Authorization: Bearer $(cat ~/.config/network-mcp/bearer)"
 ```
 
-By default the module also installs `/etc/claude-code/managed-settings.d/network-mcp.json`, so Claude Code runs the read tools without a prompt and asks before `network_change`, `network_export` and any `*_write` tool. Set `claudeCode.serverName` if you added the server under another name, or `claudeCode.permissions = false` to skip it.
+By default the module also installs `/etc/claude-code/managed-settings.d/network-mcp.json`, so Claude Code runs the read tools (listed in `internal/tools/claude_read_tools.json`, which a test keeps in step) without a prompt. `network_change`, `network_export` and any `*_write` tool get the normal prompt, where "don't ask again" allows one for good. Set `claudeCode.serverName` if you added the server under another name, or `claudeCode.permissions = false` to skip it.
 
 ## Development
 
